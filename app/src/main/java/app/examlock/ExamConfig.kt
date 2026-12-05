@@ -27,7 +27,7 @@ object ExamConfig {
     const val CAMERA_INTERVAL_SEC = 60
 
     /** Bunyikan alarm keras saat penyematan dilepas, sampai kode pengawas dimasukkan. */
-    const val ALARM_ON_UNPIN = true
+    const val ALARM_ON_UNPIN = false
 
     /**
      * Lapisan cadangan: bila aplikasi ditinggalkan (Home / tombol terbang / aplikasi lain) saat ujian,
