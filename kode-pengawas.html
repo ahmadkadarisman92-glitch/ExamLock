@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kode Pengawas ExamLock</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#111;color:#fff;text-align:center;margin:0;padding:32px 16px}
+  #code{font-size:64px;letter-spacing:8px;font-weight:700;margin:24px 0 8px}
+  #bar{height:8px;background:#333;border-radius:4px;max-width:320px;margin:0 auto}
+  #fill{height:8px;background:#4caf50;border-radius:4px;width:100%}
+  input{font-size:18px;padding:10px;width:80%;max-width:320px;border-radius:8px;border:0;text-align:center}
+  button{font-size:16px;padding:10px 20px;border-radius:8px;border:0;margin-top:12px}
+  small{color:#aaa}
+</style>
+</head>
+<body>
+<h2>Kode Pengawas</h2>
+<div id="setup">
+  <p>Masukkan rahasia dari <code>ExamConfig.kt</code> (TOTP_SECRET):</p>
+  <input id="secret" placeholder="mis. ABCD EFGH IJKL MNOP" autocomplete="off">
+  <br><button onclick="save()">Simpan</button>
+</div>
+<div id="view" style="display:none">
+  <div id="code">------</div>
+  <div id="bar"><div id="fill"></div></div>
+  <p><small>Berganti tiap 30 detik. Jam perangkat ini harus akurat.</small></p>
+  <button onclick="reset()">Ganti rahasia</button>
+</div>
+<script>
+// SHA-1 + HMAC murni JavaScript (tidak butuh internet / HTTPS)
+function sha1(b){
+  var l=b.length,w=[],i;
+  for(i=0;i<l;i++)w[i>>2]|=b[i]<<(24-8*(i%4));
+  w[l>>2]|=0x80<<(24-8*(l%4));
+  var n=(((l+8)>>6)+1)*16; w[n-1]=l*8;
+  for(i=0;i<n;i++)if(w[i]===undefined)w[i]=0;
+  var H=[0x67452301,0xEFCDAB89,0x98BADCFE,0x10325476,0xC3D2E1F0];
+  function rol(x,s){return(x<<s)|(x>>>(32-s));}
+  for(var j=0;j<n;j+=16){
+    var W=[],a=H[0],bb=H[1],c=H[2],d=H[3],e=H[4],t;
+    for(i=0;i<80;i++){
+      W[i]=i<16?w[j+i]:rol(W[i-3]^W[i-8]^W[i-14]^W[i-16],1);
+      var f,k;
+      if(i<20){f=(bb&c)|(~bb&d);k=0x5A827999}
+      else if(i<40){f=bb^c^d;k=0x6ED9EBA1}
+      else if(i<60){f=(bb&c)|(bb&d)|(c&d);k=0x8F1BBCDC}
+      else{f=bb^c^d;k=0xCA62C1D6}
+      t=(rol(a,5)+f+e+k+W[i])|0; e=d;d=c;c=rol(bb,30);bb=a;a=t;
+    }
+    H[0]=(H[0]+a)|0;H[1]=(H[1]+bb)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;
+  }
+  var out=[];
+  for(i=0;i<20;i++)out.push((H[i>>2]>>>(24-8*(i%4)))&255);
+  return out;
+}
+function hmac(key,msg){
+  if(key.length>64)key=sha1(key);
+  var ik=[],ok=[],i;
+  for(i=0;i<64;i++){var kb=key[i]||0;ik.push(kb^0x36);ok.push(kb^0x5c);}
+  return sha1(ok.concat(sha1(ik.concat(msg))));
+}
+function b32(s){
+  var A="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",bits=0,buf=0,out=[];
+  s=s.toUpperCase().replace(/[ =-]/g,"");
+  for(var i=0;i<s.length;i++){
+    var v=A.indexOf(s[i]); if(v<0)throw new Error("bad");
+    buf=(buf<<5)|v; bits+=5;
+    if(bits>=8){out.push((buf>>(bits-8))&255);bits-=8;}
+  }
+  return out;
+}
+function totp(secret,ms){
+  var c=Math.floor(ms/30000),m=[0,0,0,0,(c>>>24)&255,(c>>>16)&255,(c>>>8)&255,c&255];
+  var h=hmac(b32(secret),m),o=h[19]&15;
+  var bin=((h[o]&0x7f)<<24)|(h[o+1]<<16)|(h[o+2]<<8)|h[o+3];
+  return String(bin%1000000).padStart(6,"0");
+}
+var timer=null;
+function show(){
+  var s=localStorage.getItem("examlock_secret");
+  document.getElementById("setup").style.display=s?"none":"block";
+  document.getElementById("view").style.display=s?"block":"none";
+  clearInterval(timer);
+  if(!s)return;
+  function tick(){
+    var now=Date.now(),left=30000-(now%30000);
+    try{document.getElementById("code").textContent=totp(s,now).replace(/(\d{3})(\d{3})/,"$1 $2");}
+    catch(e){document.getElementById("code").textContent="Rahasia salah";}
+    document.getElementById("fill").style.width=(left/300)+"%";
+  }
+  tick(); timer=setInterval(tick,250);
+}
+function save(){
+  var v=document.getElementById("secret").value.trim();
+  if(!v)return;
+  try{b32(v);}catch(e){alert("Rahasia tidak valid (hanya huruf A-Z dan angka 2-7)");return;}
+  localStorage.setItem("examlock_secret",v); show();
+}
+function reset(){localStorage.removeItem("examlock_secret");show();}
+if(typeof window!=="undefined"&&typeof document!=="undefined")show();
+if(typeof module!=="undefined")module.exports={totp};
+</script>
+</body>
+</html>

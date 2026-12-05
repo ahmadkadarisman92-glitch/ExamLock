@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Server CBT sekolah umumnya HTTP di LAN, jadi cleartext diizinkan.
+     Jika server Anda sudah HTTPS, ubah menjadi false. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
